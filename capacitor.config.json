@@ -1,0 +1,9 @@
+{
+  "appId": "com.allotx.ipo",
+  "appName": "AllotX",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#060A14",
+    "allowMixedContent": true
+  }
+}
