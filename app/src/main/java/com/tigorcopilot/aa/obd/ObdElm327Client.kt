@@ -58,7 +58,7 @@ class ObdElm327Client(private val context: Context) {
         val out = output ?: return@withContext ""
         val inp = reader ?: return@withContext ""
         return@withContext try {
-            out.write("$cmd".toByteArray())
+            out.write("$cmd\r".toByteArray())
             out.flush()
             val sb = StringBuilder()
             var ch: Int
@@ -66,8 +66,7 @@ class ObdElm327Client(private val context: Context) {
                 if (ch.toChar() == '>') break
                 sb.append(ch.toChar())
             }
-            sb.toString().replace("", "").replace("
-", "").trim()
+            sb.toString().replace("\r", "").replace("\n", "").trim()
         } catch (_: Exception) {
             ""
         }
