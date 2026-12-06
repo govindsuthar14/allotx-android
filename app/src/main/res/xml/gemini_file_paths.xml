@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The exported data file handed to the Gemini app by "Send to Gemini app". -->
+    <cache-path name="shared" path="shared/" />
+    <!-- Files that came with Gemini's answers, for Open and Share. -->
+    <files-path name="answers" path="answers/" />
+</paths>
