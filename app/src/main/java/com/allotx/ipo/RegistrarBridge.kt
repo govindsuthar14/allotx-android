@@ -1,4 +1,4 @@
-package com.allotx.ipo
+﻿package com.allotx.ipo
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -76,7 +76,7 @@ class RegistrarBridge(private val context: Context) {
                 var submitted = false
 
                 fun pollResult(attempt: Int) {
-                    if (latch.count == 0) return
+                    if (latch.count == 0L) return
                     if (attempt > 22) {
                         finish(jsonResult("verify-official", 0, "", "Registrar took too long or requested CAPTCHA"))
                         return
