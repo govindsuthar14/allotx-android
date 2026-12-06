@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_bg">#0B0F17</color>
+    <color name="tigor_cyan">#00D4FF</color>
+    <color name="tigor_amber">#FFB020</color>
+    <color name="tigor_red">#FF3B5C</color>
+    <color name="tigor_green">#00E676</color>
+</resources>

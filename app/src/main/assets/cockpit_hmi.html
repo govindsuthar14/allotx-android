@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tigor Co-Pilot — Hypercar OLED Cockpit HMI (2021 Tata Tigor XZ+)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap');
+    :root {
+      --accent: #00E5FF;
+      --accent2: #00FF9D;
+      --accent-rgb: 0, 229, 255;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #020307;
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .orbitron { font-family: 'Orbitron', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Sculpted Brushed-Titanium & Carbon OEM Infotainment Chassis */
+    .cockpit-chassis {
+      width: 100%;
+      max-width: 1260px;
+      border-radius: 34px;
+      padding: 14px;
+      background:
+        linear-gradient(160deg, #2a3140 0%, #141924 25%, #090c12 65%, #19202e 100%);
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.95),
+        0 0 0 1px rgba(255, 255, 255, 0.12),
+        inset 0 2px 3px rgba(255, 255, 255, 0.18),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.9);
+      position: relative;
+    }
+
+    /* Inner OLED Glass Screen */
+    .oled-screen {
+      border-radius: 24px;
+      background: #03050a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.95);
+      overflow: hidden;
+      position: relative;
+      min-height: 580px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle Glass Reflection Sheen across top of OLED */
+    .oled-sheen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.045) 0%, transparent 32%, transparent 72%, rgba(var(--accent-rgb), 0.04) 100%);
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Ambient LED Lightblade */
+    .lightblade {
+      height: 2px;
+      background: linear-gradient(90deg, transparent 5%, var(--accent) 35%, var(--accent2) 65%, transparent 95%);
+      box-shadow: 0 0 18px var(--accent), 0 0 36px rgba(var(--accent-rgb), 0.5);
+      transition: all 0.4s ease;
+    }
+
+    /* Glassmorphic HUD Pill */
+    .hud-glass {
+      background: linear-gradient(145deg, rgba(16, 23, 38, 0.78), rgba(7, 10, 18, 0.88));
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Cinematic Drift Entrance */
+    @keyframes hyperDrift {
+      0% { transform: translate(120%, 16%) scale(0.68) rotate(-20deg) skewX(15deg); opacity: 0; }
+      18% { opacity: 1; }
+      52% { transform: translate(-9%, 4%) scale(1.06) rotate(10deg) skewX(-8deg); }
+      76% { transform: translate(3%, -2%) scale(1.01) rotate(-3deg) skewX(2deg); }
+      100% { transform: translate(0%, 0%) scale(1) rotate(0deg) skewX(0deg); opacity: 1; }
+    }
+    .anim-drift { animation: hyperDrift 2.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes highwayFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      35% { transform: translateY(-2px) rotate(0.3deg); }
+      70% { transform: translateY(1.5px) rotate(-0.3deg); }
+    }
+    .anim-roll { animation: highwayFloat 1.5s ease-in-out infinite; }
+
+    @keyframes titleChromeIn {
+      0% { opacity: 0; transform: translateY(20px) scale(0.94); letter-spacing: 0.42em; }
+      100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: 0.22em; }
+    }
+    .anim-welcome { animation: titleChromeIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes scanDown {
+      0% { top: 0%; opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+    .anim-scan { animation: scanDown 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+    @keyframes dialPop {
+      0% { opacity: 0; transform: scale(0.84); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .anim-dial { animation: dialPop 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+    .chrome-text {
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 55%, #64748b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes eqBar {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+    .eq { animation: eqBar 0.8s ease-in-out infinite; transform-origin: bottom; }
+    .eq:nth-child(2) { animation-delay: 0.16s; }
+    .eq:nth-child(3) { animation-delay: 0.32s; }
+    .eq:nth-child(4) { animation-delay: 0.12s; }
+  </style>
+</head>
+<body>
+  <div class="cockpit-chassis">
+    <!-- Top Ambient LED Lightblade -->
+    <div id="topLightblade" class="lightblade rounded-full mb-2.5 mx-6"></div>
+
+    <!-- Main Full-Bleed OLED Infotainment Screen -->
+    <div class="oled-screen">
+      <div class="oled-sheen"></div>
+
+      <!-- Full-Bleed 3D WebGL Highway Background (Always alive behind cockpit) -->
+      <canvas id="highway3dCanvas" width="1220" height="580" class="absolute inset-0 w-full h-full block"></canvas>
+
+      <!-- Volumetric Drift Smoke & Tail-Light Trail Canvas -->
+      <canvas id="driftSmokeCanvas" width="1220" height="580" class="absolute inset-0 w-full h-full block pointer-events-none z-10"></canvas>
+
+      <!-- Laser Scan Transition Line -->
+      <div id="laserScanLine" class="hidden absolute inset-x-0 h-[3px] bg-gradient-to-r from-transparent via-cyan-300 to-transparent shadow-[0_0_28px_#00E5FF] z-50 pointer-events-none"></div>
+
+      <!-- TOP OEM STATUS BAR -->
+      <header class="relative z-30 flex flex-wrap items-center justify-between gap-2 px-5 pt-3.5 pb-2">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#00FF9D] animate-pulse"></span>
+            <span class="orbitron text-xs font-extrabold tracking-[0.22em] text-white">TATA TIGOR XZ+</span>
+          </div>
+          <span class="text-slate-700">|</span>
+          <span id="statusHazardBanner" class="text-[11px] font-semibold text-cyan-300 tracking-wide">ALL SYSTEMS NOMINAL • ROAD CLEAR AHEAD</span>
+        </div>
+
+        <!-- 14-Segment Formula-Style Shift Light Bar -->
+        <div id="shiftLedWrap" class="hidden md:flex items-center gap-1 px-3 py-1 rounded-full bg-black/55 border border-white/10 transition-opacity duration-500">
+          <div id="shiftLedStrip" class="flex items-center gap-1 w-44"></div>
+        </div>
+
+        <div class="flex items-center gap-2.5 text-xs mono">
+          <span id="topTempChip" class="px-2.5 py-1 rounded-lg bg-black/60 border border-white/10 text-slate-200 font-bold">86°C</span>
+          <span id="topVoltChip" class="px-2.5 py-1 rounded-lg bg-black/60 border border-white/10 text-cyan-300 font-bold">13.8V</span>
+          <span id="topClock" class="text-slate-300 font-bold">18:25</span>
+          <button id="replayIntroBtn" class="px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-cyan-300 text-[11px] font-bold flex items-center gap-1 transition">
+            <i data-lucide="play" class="w-3 h-3"></i> Replay Intro
+          </button>
+        </div>
+      </header>
+
+      <!-- WELCOME OVERLAY (Triggered After Drift) -->
+      <div id="welcomeStage" class="hidden absolute inset-x-0 top-16 z-40 flex flex-col items-center text-center px-4 pointer-events-none transition-all duration-700">
+        <div class="px-8 py-4 rounded-3xl bg-black/65 border border-cyan-400/35 backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.85)]">
+          <div class="anim-welcome orbitron text-xl sm:text-3xl font-black chrome-text uppercase">
+            WELCOME TO TATA TIGOR
+          </div>
+          <div class="mt-1.5 text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-emerald-300">
+            Have a very safe ride.
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN ACTIVE VIEWPORT (Strictly Non-Overlapping 3-Zone Hypercar Layout OR Overlay View) -->
+      <main id="mainStage" class="relative z-20 flex-1 flex flex-col justify-center px-4 sm:px-6 pb-2">
+        <!-- COCKPIT VIEW: [Left Chronograph Speedo 28%] | [Center 3D Sketchfab Tigor on Highway 44%] | [Right Chronograph RPM 28%] -->
+        <div id="cockpitView" class="grid grid-cols-1 lg:grid-cols-12 items-center gap-2 h-full">
+          <!-- LEFT ZONE: Photorealistic Chronograph Speedometer + Live Mileage -->
+          <div id="leftDialZone" class="lg:col-span-3 flex flex-col items-center justify-center gap-2 transition-all duration-700">
+            <canvas id="speedDialCanvas" width="320" height="320" class="w-full max-w-[275px] h-auto drop-shadow-[0_18px_35px_rgba(0,0,0,0.85)]"></canvas>
+            <div class="hud-glass rounded-2xl px-4 py-2 w-full max-w-[255px] flex items-center justify-between">
+              <div>
+                <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Live Mileage</div>
+                <div class="orbitron text-lg font-extrabold text-emerald-400"><span id="hudMileage">18.2</span> <span class="text-[10px] text-slate-400 font-sans">km/L</span></div>
+              </div>
+              <div class="text-right mono text-[11px]">
+                <div id="hudFuel" class="font-bold text-white">0.81 L</div>
+                <div id="hudDist" class="text-slate-400">14.8 km</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER ZONE: Dedicated 3D Highway Lane + Sketchfab 2021 Tata Tigor (ZERO Overlap!) -->
+          <div class="lg:col-span-6 flex flex-col items-center justify-end h-[360px] sm:h-[400px] relative">
+            <!-- Floating Gear & Health Strip Top-Center -->
+            <div id="centerHudPill" class="absolute top-1 flex items-center gap-2.5 px-4 py-1.5 rounded-full hud-glass transition-opacity duration-500">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Gear</span>
+              <span id="hudGear" class="orbitron text-sm font-black text-cyan-300">G 3</span>
+              <span class="text-slate-700">•</span>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Health</span>
+              <span id="hudHealth" class="orbitron text-sm font-black text-emerald-400">97%</span>
+            </div>
+
+            <!-- Actual Sketchfab 2021 Tata Tigor 3D Model Centered Cleanly in Highway Lane -->
+            <div id="sketchfabCarStage" class="w-full max-w-[460px] h-[300px] sm:h-[330px] rounded-2xl overflow-hidden">
+              <iframe
+                id="sketchfabTigorFrame"
+                title="Tata Tigor 2021 3D Model"
+                class="w-full h-full border-0"
+                allow="autoplay; fullscreen; xr-spatial-tracking"
+                src="https://sketchfab.com/models/8c0348a905784a038e17e37e69f77ed2/embed?autostart=1&transparent=1&ui_infos=0&ui_controls=0&ui_stop=0&ui_watermark=0&ui_hint=0&ui_theme=dark&preload=1">
+              </iframe>
+            </div>
+          </div>
+
+          <!-- RIGHT ZONE: Photorealistic Chronograph RPM Tachometer + AI Co-Pilot -->
+          <div id="rightDialZone" class="lg:col-span-3 flex flex-col items-center justify-center gap-2 transition-all duration-700">
+            <canvas id="rpmDialCanvas" width="320" height="320" class="w-full max-w-[275px] h-auto drop-shadow-[0_18px_35px_rgba(0,0,0,0.85)]"></canvas>
+            <div class="hud-glass rounded-2xl px-4 py-2 w-full max-w-[255px] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex items-end gap-0.5 h-3.5 shrink-0">
+                  <span class="eq w-0.5 h-full bg-cyan-400 rounded-full"></span>
+                  <span class="eq w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                  <span class="eq w-0.5 h-full bg-cyan-400 rounded-full"></span>
+                  <span class="eq w-0.5 h-full bg-emerald-400 rounded-full"></span>
+                </div>
+                <div class="truncate">
+                  <div class="text-[9px] font-bold uppercase tracking-widest text-cyan-300">AI Mechanic</div>
+                  <div id="hudAiShort" class="text-[11px] font-semibold text-white truncate">Revotron 1.2L Clean</div>
+                </div>
+              </div>
+              <button id="hudAiScanBtn" class="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10px] hover:bg-cyan-300 transition shrink-0">SCAN</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECONDARY FULL-GLASS OVERLAY PANELS (YouTube / X-Ray / Trips / Audio) -->
+        <div id="overlayPanel" class="hidden w-full max-w-4xl mx-auto hud-glass rounded-3xl p-5 my-auto"></div>
+      </main>
+
+      <!-- BOTTOM OEM TOUCH DOCK + COLLAPSIBLE SIMULATOR BAR -->
+      <footer class="relative z-30 px-4 pb-3.5 pt-1 space-y-2">
+        <!-- Expandable Simulator Drawer -->
+        <div id="simDrawer" class="hidden hud-glass rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[200px] max-w-xs">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Throttle</span>
+            <input id="speedSlider" type="range" min="0" max="160" value="58" class="w-full accent-cyan-400 cursor-pointer" />
+            <span id="speedSliderVal" class="mono text-xs font-extrabold text-cyan-300 w-16 text-right">58 km/h</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnParkToggle" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">Driving</button>
+            <button id="btnPothole" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/35">Hit Pothole</button>
+            <button id="btnAltDip" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-orange-500/20 text-orange-300 border border-orange-400/35">Alt Dip</button>
+            <button id="btnOverheat" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-400/35">Overheat</button>
+            <button id="btnResetNorm" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800 text-slate-200">Normal</button>
+            <button id="btnSaveTrip" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/35">Ignition Off (Save Trip)</button>
+          </div>
+          <div class="flex items-center gap-1 bg-black/60 p-1 rounded-xl border border-white/10">
+            <button data-theme="cyber" class="theme-chip px-2 py-1 rounded-lg text-[10px] font-bold bg-cyan-400 text-slate-950">Cyber</button>
+            <button data-theme="sport" class="theme-chip px-2 py-1 rounded-lg text-[10px] font-bold text-slate-300">Sport</button>
+            <button data-theme="gold" class="theme-chip px-2 py-1 rounded-lg text-[10px] font-bold text-slate-300">Gold</button>
+          </div>
+        </div>
+
+        <!-- Sleek OEM Navigation Dock -->
+        <div class="hud-glass rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-nav="cockpit" class="dock-btn px-3.5 py-2 rounded-xl text-xs font-extrabold bg-cyan-400 text-slate-950 flex items-center gap-1.5 transition">
+              <i data-lucide="gauge" class="w-4 h-4"></i> Cockpit
+            </button>
+            <button data-nav="youtube" class="dock-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition">
+              <i data-lucide="youtube" class="w-4 h-4 text-rose-400"></i> YouTube
+            </button>
+            <button data-nav="xray" class="dock-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition">
+              <i data-lucide="scan" class="w-4 h-4 text-cyan-400"></i> X-Ray
+            </button>
+            <button data-nav="trips" class="dock-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition">
+              <i data-lucide="route" class="w-4 h-4 text-emerald-400"></i> Trips &amp; Fuel
+            </button>
+            <button data-nav="audio" class="dock-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition">
+              <i data-lucide="music" class="w-4 h-4 text-amber-400"></i> Audio
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="toastPill" class="hidden text-[11px] font-semibold text-cyan-300 bg-cyan-500/15 border border-cyan-400/35 px-3 py-1 rounded-xl max-w-[260px] truncate"></span>
+            <button id="toggleSimDrawerBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-cyan-400"></i> Drive Controls
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const THEMES = {
+      cyber: { accent: '#00E5FF', accent2: '#00FF9D', rgb: '0, 229, 255' },
+      sport: { accent: '#FF2A55', accent2: '#FFB020', rgb: '255, 42, 85' },
+      gold:  { accent: '#F5C469', accent2: '#38BDF8', rgb: '245, 196, 105' }
+    };
+
+    const state = {
+      theme: 'cyber',
+      activeNav: 'cockpit',
+      introPhase: 'drift', // drift -> welcome -> morph -> live
+      sweepPct: 0,
+      isParked: false,
+      speedKmh: 58,
+      rpm: 2740,
+      coolantC: 86,
+      batteryV: 13.8,
+      crankMinV: 11.4,
+      stft: 1.2,
+      ltft: 2.0,
+      healthScore: 97,
+      severity: 'HEALTHY',
+      aiSummary: 'Revotron 1.2L running clean. Battery 13.8V, coolant 86°C, idle acoustics normal.',
+      upcomingHazard: 'ROAD CLEAR AHEAD',
+      upcomingDistM: -1,
+      radarSweep: 0,
+      activeYoutubeId: '8b3fqIBrNW0',
+      activeYoutubeTitle: 'Lofi Chill Drive Mix',
+      youtubePresets: [
+        { id: '8b3fqIBrNW0', title: 'Lofi Chill Drive Mix' },
+        { id: 'IzU4Hucc1Ko', title: 'Tata Tigor XZ+ Review' },
+        { id: 'lJlaqQ68qOU', title: 'Autocar Tigor Drive' }
+      ],
+      mediaPlaying: true,
+      trackIdx: 0,
+      tracks: [
+        { title: 'Highway Drive Audio Mix', sub: 'Harman 8-Speaker Dynamic EQ' },
+        { title: 'Daily Car & Route Audio Brief', sub: 'AI Telemetry & Road Digest' },
+        { title: 'Night Cruise Synthwave', sub: 'Speed-Compensated Cabin Audio' }
+      ],
+      activeTrip: { distKm: 14.8, fuelL: 0.81, sec: 1340, maxSpd: 78, impacts: 1 },
+      savedTrips: [
+        { id: 102, date: 'Today', label: '09:15 AM → 09:48 AM', dist: 12.4, fuel: 0.69, mins: 33, maxSpd: 64, impacts: 1 },
+        { id: 101, date: 'Yesterday', label: '06:30 PM → 07:12 PM', dist: 18.9, fuel: 1.01, mins: 42, maxSpd: 78, impacts: 2 }
+      ],
+      hazards: [
+        { type: 'POTHOLE', peakG: 1.54, loc: 'SG Highway Service Rd', hits: 4 },
+        { type: 'SPEED BREAKER', peakG: 0.92, loc: 'Prahlad Nagar Cross Rd', hits: 7 },
+        { type: 'ROUGH PATCH', peakG: 0.68, loc: 'Sindhu Bhavan Stretch', hits: 3 }
+      ]
+    };
+
+    function th() { return THEMES[state.theme]; }
+    function mainAccent() {
+      if (state.severity === 'PULL_OVER_NOW') return '#FF2A55';
+      if (state.severity === 'SERVICE_SOON') return '#FFB020';
+      return th().accent;
+    }
+    function mileage() { return state.activeTrip.fuelL > 0.01 ? (state.activeTrip.distKm / state.activeTrip.fuelL) : 0; }
+    function gear() {
+      if (state.isParked || state.speedKmh === 0) return 'P';
+      if (state.speedKmh < 18) return '1';
+      if (state.speedKmh < 38) return '2';
+      if (state.speedKmh < 64) return '3';
+      if (state.speedKmh < 96) return '4';
+      return '5';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastPill');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.add('hidden'), 4200);
+    }
+
+    function applyTheme() {
+      const t = th();
+      document.documentElement.style.setProperty('--accent', mainAccent());
+      document.documentElement.style.setProperty('--accent2', t.accent2);
+      document.documentElement.style.setProperty('--accent-rgb', t.rgb);
+
+      document.querySelectorAll('.theme-chip').forEach(b => {
+        const on = b.dataset.theme === state.theme;
+        b.className = `theme-chip px-2 py-1 rounded-lg text-[10px] font-bold transition ${on ? 'text-slate-950' : 'text-slate-300'}`;
+        b.style.backgroundColor = on ? t.accent : '';
+      });
+    }
+
+    // =========================================================================
+    // Audio: Synthesized Engine Rev + Tire Drift Screech + Chime + Voice
+    // =========================================================================
+    function playIntroAudio(fromGesture) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          const ctx = new AC();
+          if (ctx.state === 'suspended' && fromGesture) ctx.resume();
+          const now = ctx.currentTime;
+
+          const eng = ctx.createOscillator();
+          const eg = ctx.createGain();
+          const ef = ctx.createBiquadFilter();
+          eng.type = 'sawtooth';
+          eng.frequency.setValueAtTime(72, now);
+          eng.frequency.exponentialRampToValueAtTime(235, now + 0.95);
+          eng.frequency.exponentialRampToValueAtTime(105, now + 1.85);
+          ef.type = 'lowpass'; ef.frequency.setValueAtTime(450, now);
+          eg.gain.setValueAtTime(0.001, now);
+          eg.gain.linearRampToValueAtTime(0.11, now + 0.35);
+          eg.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
+          eng.connect(ef); ef.connect(eg); eg.connect(ctx.destination);
+          eng.start(now); eng.stop(now + 2.0);
+
+          const len = ctx.sampleRate * 1.4;
+          const nb = ctx.createBuffer(1, len, ctx.sampleRate);
+          const ch = nb.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+          const ns = ctx.createBufferSource(); ns.buffer = nb;
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(1750, now + 0.55); bp.Q.setValueAtTime(10, now + 0.55);
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.001, now + 0.55);
+          ng.gain.linearRampToValueAtTime(0.075, now + 0.85);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+          ns.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+          ns.start(now + 0.55); ns.stop(now + 1.9);
+
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const o = ctx.createOscillator(); const g = ctx.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(f, now + 2.0 + i * 0.08);
+            g.gain.setValueAtTime(0.001, now + 2.0 + i * 0.08);
+            g.gain.linearRampToValueAtTime(0.055, now + 2.1 + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 3.4 + i * 0.08);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(now + 2.0 + i * 0.08); o.stop(now + 3.5 + i * 0.08);
+          });
+        }
+      } catch (_) {}
+
+      setTimeout(() => {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance('Welcome to Tata Tigor. Have a very safe ride.');
+            u.rate = 0.95; u.pitch = 1.02; u.lang = 'en-IN';
+            window.speechSynthesis.speak(u);
+          }
+        } catch (_) {}
+      }, 2100);
+    }
+
+    // =========================================================================
+    // Volumetric Drift Smoke & Glowing Tail-Light Ribbons
+    // =========================================================================
+    let smoke = [];
+    let introTimers = [];
+
+    function drawDriftFX() {
+      const c = document.getElementById('driftSmokeCanvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.introPhase === 'drift') {
+        for (let i = 0; i < 3; i++) {
+          smoke.push({
+            x: w * (0.44 + Math.random() * 0.16),
+            y: h * (0.68 + Math.random() * 0.12),
+            vx: 1.5 + Math.random() * 3.0,
+            vy: -0.3 - Math.random() * 1.1,
+            r: 26 + Math.random() * 34,
+            a: 0.24 + Math.random() * 0.16
+          });
+        }
+        // Dual Neon Red Tail-Light Drift Trails
+        ctx.strokeStyle = 'rgba(255, 42, 85, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#FF2A55';
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.95, h * 0.76);
+        ctx.quadraticCurveTo(w * 0.62, h * 0.85, w * 0.50, h * 0.67);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      smoke.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.r += 1.2; p.a *= 0.945;
+        const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r);
+        g.addColorStop(0, `rgba(226, 232, 240, ${p.a.toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(0, 229, 255, ${(p.a * 0.35).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      });
+      smoke = smoke.filter(p => p.a > 0.012);
+    }
+
+    // =========================================================================
+    // Ultra-Realistic Chronograph Speedometer & RPM Dials (Metallic + Needles)
+    // =========================================================================
+    function drawChronoDial(canvasId, value, maxVal, majorSteps, label, unit, isRpm) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height, cx = w / 2, cy = h / 2, r = w * 0.43;
+      const col = isRpm ? (value / maxVal > 0.78 ? '#FF2A55' : th().accent2) : mainAccent();
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Brushed Metallic Outer Bezel Ring
+      const bezelGrad = ctx.createLinearGradient(0, 0, w, h);
+      bezelGrad.addColorStop(0, '#475569');
+      bezelGrad.addColorStop(0.35, '#1e293b');
+      bezelGrad.addColorStop(0.65, '#0f172a');
+      bezelGrad.addColorStop(1, '#334155');
+      ctx.beginPath(); ctx.arc(cx, cy, r + 11, 0, Math.PI * 2);
+      ctx.fillStyle = bezelGrad; ctx.fill();
+
+      // 2. Deep Recessed Obsidian Carbon Dial Face
+      const faceGrad = ctx.createRadialGradient(cx, cy - 22, 10, cx, cy, r + 5);
+      faceGrad.addColorStop(0, '#131c2e');
+      faceGrad.addColorStop(0.65, '#070b14');
+      faceGrad.addColorStop(1, '#020409');
+      ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+      ctx.fillStyle = faceGrad; ctx.fill();
+
+      // Subtle Inner Concentric Rings
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, r - 24, 0, Math.PI * 2); ctx.stroke();
+
+      const startAngle = Math.PI * 0.75;
+      const totalSweep = Math.PI * 1.50;
+      const ratio = Math.max(0, Math.min(1, value / maxVal));
+
+      // 3. Redline Zone (for RPM)
+      if (isRpm) {
+        const redStart = startAngle + totalSweep * (5.5 / 7);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 6, redStart, startAngle + totalSweep);
+        ctx.strokeStyle = 'rgba(255, 42, 85, 0.55)';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+
+      // 4. Glowing Neon Progress Arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 6, startAngle, startAngle + totalSweep * ratio);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 5. Calibrated Major + Minor Tick Marks & Numerals
+      const totalTicks = majorSteps * 5;
+      for (let i = 0; i <= totalTicks; i++) {
+        const t = i / totalTicks;
+        const ang = startAngle + totalSweep * t;
+        const isMajor = i % 5 === 0;
+        const inRed = isRpm && t >= (5.5 / 7);
+        const lit = t <= ratio;
+        const rOuter = r - 12;
+        const rInner = isMajor ? r - 25 : r - 18;
+
+        ctx.strokeStyle = inRed ? '#FF2A55' : (lit ? col : 'rgba(148, 163, 184, 0.35)');
+        ctx.lineWidth = isMajor ? 2.4 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+        ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+        ctx.stroke();
+
+        if (isMajor) {
+          const numVal = isRpm ? (i / 5) : Math.round((i / totalTicks) * maxVal);
+          const nr = r - 39;
+          ctx.fillStyle = inRed ? '#FF5A78' : (lit ? '#FFFFFF' : '#64748B');
+          ctx.font = '700 12px Orbitron';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${numVal}`, cx + Math.cos(ang) * nr, cy + Math.sin(ang) * nr);
+        }
+      }
+
+      // 6. Illuminated Physical Tapered Needle
+      const needleAng = startAngle + totalSweep * ratio;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(needleAng);
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = isRpm && ratio > 0.78 ? '#FF2A55' : '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(-18, -3);
+      ctx.lineTo(r - 18, -1);
+      ctx.lineTo(r - 18, 1);
+      ctx.lineTo(-18, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 7. Brushed Titanium Center Hub Cap
+      const hubGrad = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, 16);
+      hubGrad.addColorStop(0, '#94a3b8');
+      hubGrad.addColorStop(0.5, '#1e293b');
+      hubGrad.addColorStop(1, '#020617');
+      ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+      ctx.fillStyle = hubGrad; ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // 8. Digital Inset Readout at Bottom of Dial
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 30px Orbitron';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isRpm ? (value / 1000).toFixed(1) : `${Math.round(value)}`, cx, cy + 56);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '700 10px Inter';
+      ctx.fillText(unit, cx, cy + 78);
+    }
+
+    function renderDials() {
+      const spd = state.introPhase === 'morph' ? (state.sweepPct * 180) : state.speedKmh;
+      const rpm = state.introPhase === 'morph' ? (state.sweepPct * 7000) : state.rpm;
+      drawChronoDial('speedDialCanvas', spd, 180, 9, 'SPEED', 'KM/H', false);
+      drawChronoDial('rpmDialCanvas', rpm, 7000, 7, 'RPM', '×1000 RPM', true);
+
+      const strip = document.getElementById('shiftLedStrip');
+      if (strip) {
+        if (!strip.children.length) {
+          strip.innerHTML = Array(14).fill(0).map(() => '<span class="h-1.5 flex-1 rounded-full bg-slate-800"></span>').join('');
+        }
+        const lit = Math.round((rpm / 6800) * 14);
+        Array.from(strip.children).forEach((el, i) => {
+          const c = i >= 11 ? '#FF2A55' : i >= 8 ? '#FFB020' : th().accent2;
+          el.style.backgroundColor = i < lit ? c : 'rgba(51, 65, 85, 0.35)';
+          el.style.boxShadow = i < lit ? `0 0 8px ${c}` : 'none';
+        });
+      }
+    }
+
+    // =========================================================================
+    // 3D WebGL Futuristic Wet-Asphalt Highway with Overhead Neon Arches
+    // =========================================================================
+    let hw3d = null;
+    function initHighway3D() {
+      const canvas = document.getElementById('highway3dCanvas');
+      if (!canvas || typeof THREE === 'undefined' || hw3d) return;
+      let renderer;
+      try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+      catch (_) { return; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(canvas.width, canvas.height, false);
+      renderer.setClearColor(0x03050a, 1);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x03050a, 0.028);
+
+      const camera = new THREE.PerspectiveCamera(48, canvas.width / canvas.height, 0.1, 160);
+      camera.position.set(0, 2.7, 7.2);
+      camera.lookAt(0, 0.5, -14);
+
+      // Wet Asphalt Road
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(8.2, 160),
+        new THREE.MeshBasicMaterial({ color: 0x090f1c })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.z = -55;
+      scene.add(road);
+
+      // Horizon Cyber Floor Grid
+      const grid = new THREE.GridHelper(140, 60, 0x16243d, 0x09101d);
+      grid.position.set(0, -0.02, -45);
+      scene.add(grid);
+
+      // Glowing Lane Rails
+      const railMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+      const railGeo = new THREE.BoxGeometry(0.09, 0.04, 160);
+      const railL = new THREE.Mesh(railGeo, railMat); railL.position.set(-2.65, 0.02, -55);
+      const railR = new THREE.Mesh(railGeo, railMat); railR.position.set(2.65, 0.02, -55);
+      scene.add(railL, railR);
+
+      // Center Lane Dashes
+      const dashes = [];
+      const dGeo = new THREE.PlaneGeometry(0.13, 2.6);
+      const dMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.72 });
+      for (let i = 0; i < 20; i++) {
+        const d = new THREE.Mesh(dGeo, dMat);
+        d.rotation.x = -Math.PI / 2;
+        d.position.set(0, 0.015, 8 - i * 5.8);
+        scene.add(d); dashes.push(d);
+      }
+
+      // Futuristic Overhead Highway Light Arches for Real Motion Parallax
+      const arches = [];
+      const archMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.28 });
+      for (let i = 0; i < 10; i++) {
+        const g = new THREE.Group();
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.8, 0.08), archMat); pL.position.set(-3.8, 1.9, 0);
+        const pR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.8, 0.08), archMat); pR.position.set(3.8, 1.9, 0);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(7.68, 0.06, 0.08), archMat); top.position.set(0, 3.8, 0);
+        g.add(pL, pR, top);
+        g.position.z = 2 - i * 11;
+        scene.add(g); arches.push(g);
+      }
+
+      // Radar Sweep Ring
+      const radarMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+      const radar = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.78, 36, 1, Math.PI * 0.15, Math.PI * 0.7), radarMat);
+      radar.rotation.x = -Math.PI / 2;
+      radar.position.set(0, 0.03, -2.6);
+      scene.add(radar);
+
+      // 3D Pothole Hazard Mesh
+      const potGroup = new THREE.Group();
+      const potCore = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.45, 0.06, 20), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.88 }));
+      const potRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.9, 24), new THREE.MeshBasicMaterial({ color: 0xff2a55, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
+      potRing.rotation.x = -Math.PI / 2; potRing.position.y = 0.04;
+      potGroup.add(potCore, potRing);
+      potGroup.position.set(-0.6, 0.02, -32);
+      potGroup.visible = false;
+      scene.add(potGroup);
+
+      hw3d = { renderer, scene, camera, railMat, archMat, dashes, arches, radar, radarMat, potGroup };
+    }
+
+    function updateHighway3D() {
+      if (!hw3d) initHighway3D();
+      if (!hw3d) return;
+      const d = hw3d;
+      const hex = parseInt(mainAccent().replace('#', ''), 16);
+      d.railMat.color.setHex(hex);
+      d.archMat.color.setHex(hex);
+      d.radarMat.color.setHex(hex);
+
+      const rolling = (state.introPhase === 'live' || state.introPhase === 'morph') && !state.isParked;
+      const spd = rolling ? (state.speedKmh * 0.013) : (state.introPhase === 'drift' ? 0.36 : 0);
+
+      d.dashes.forEach(m => { m.position.z += spd; if (m.position.z > 10) m.position.z -= 116; });
+      d.arches.forEach(a => { a.position.z += spd; if (a.position.z > 10) a.position.z -= 110; });
+
+      const s = 1 + state.radarSweep * 4.5;
+      d.radar.scale.set(s, s, 1);
+      d.radar.position.z = -2.6 - state.radarSweep * 7.5;
+      d.radarMat.opacity = rolling ? Math.max(0, 0.5 * (1 - state.radarSweep)) : 0;
+
+      if (state.upcomingDistM > 0 && rolling) {
+        d.potGroup.visible = true;
+        const p = 1 - Math.min(1, state.upcomingDistM / 150);
+        d.potGroup.position.z = -28 + p * 29;
+      } else {
+        d.potGroup.visible = false;
+      }
+      d.renderer.render(d.scene, d.camera);
+    }
+
+    // =========================================================================
+    // Cinematic Drift -> Welcome + Audio -> Laser Sweep -> Live Cockpit
+    // =========================================================================
+    function startCinematicIntro(fromGesture) {
+      introTimers.forEach(t => clearTimeout(t));
+      introTimers = [];
+      smoke = [];
+      switchNav('cockpit');
+      state.introPhase = 'drift';
+      state.sweepPct = 0;
+
+      const leftZ = document.getElementById('leftDialZone');
+      const rightZ = document.getElementById('rightDialZone');
+      const centerP = document.getElementById('centerHudPill');
+      const shiftW = document.getElementById('shiftLedWrap');
+      const wel = document.getElementById('welcomeStage');
+      const scan = document.getElementById('laserScanLine');
+      const car = document.getElementById('sketchfabCarStage');
+
+      leftZ.classList.add('opacity-0', 'pointer-events-none'); leftZ.classList.remove('anim-dial');
+      rightZ.classList.add('opacity-0', 'pointer-events-none'); rightZ.classList.remove('anim-dial');
+      centerP.classList.add('opacity-0');
+      shiftW.classList.add('opacity-0');
+      wel.classList.add('hidden'); wel.classList.remove('opacity-0', 'scale-95');
+      scan.classList.add('hidden'); scan.classList.remove('anim-scan');
+
+      car.classList.remove('anim-roll', 'anim-drift');
+      void car.offsetWidth;
+      car.classList.add('anim-drift');
+
+      playIntroAudio(fromGesture);
+
+      // Welcome Title (2.05s)
+      introTimers.push(setTimeout(() => {
+        state.introPhase = 'welcome';
+        wel.classList.remove('hidden');
+      }, 2050));
+
+      // Laser Sweep & Chronograph Needle Sweep (4.7s)
+      introTimers.push(setTimeout(() => {
+        state.introPhase = 'morph';
+        wel.classList.add('opacity-0', 'scale-95');
+        scan.classList.remove('hidden');
+        scan.classList.add('anim-scan');
+
+        leftZ.classList.remove('opacity-0', 'pointer-events-none'); leftZ.classList.add('anim-dial');
+        rightZ.classList.remove('opacity-0', 'pointer-events-none'); rightZ.classList.add('anim-dial');
+        shiftW.classList.remove('opacity-0');
+        car.classList.remove('anim-drift');
+        car.classList.add('anim-roll');
+
+        const t0 = performance.now();
+        function sweep(now) {
+          const p = Math.min(1, (now - t0) / 1150);
+          state.sweepPct = p < 0.5 ? (p * 2) : (1 - (p - 0.5) * 2);
+          renderDials();
+          if (p < 1) requestAnimationFrame(sweep);
+          else {
+            state.introPhase = 'live';
+            state.sweepPct = 0;
+            wel.classList.add('hidden');
+            centerP.classList.remove('opacity-0');
+            renderDials();
+          }
+        }
+        requestAnimationFrame(sweep);
+      }, 4700));
+    }
+
+    // =========================================================================
+    // Secondary Full-Glass Overlays (YouTube, X-Ray, Trips, Audio)
+    // =========================================================================
+    function extractYtId(raw) {
+      const s = (raw || '').trim();
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+      return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : null;
+    }
+
+    function renderOverlay() {
+      const panel = document.getElementById('overlayPanel');
+      const cockpit = document.getElementById('cockpitView');
+
+      if (state.activeNav === 'cockpit') {
+        panel.classList.add('hidden');
+        cockpit.classList.remove('hidden');
+        return;
+      }
+
+      cockpit.classList.add('hidden');
+      panel.classList.remove('hidden');
+
+      if (state.activeNav === 'youtube') {
+        if (!state.isParked) {
+          panel.innerHTML = `
+            <div class="py-10 flex flex-col items-center text-center space-y-3">
+              <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400">
+                <i data-lucide="shield-alert" class="w-8 h-8"></i>
+              </div>
+              <h2 class="orbitron text-lg font-extrabold text-white">PARKED YOUTUBE THEATER LOCKED</h2>
+              <p class="text-xs text-slate-400 max-w-md">For road safety, video playback unlocks automatically when your Tata Tigor XZ+ is parked.</p>
+              <button id="ovUnlockPark" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-extrabold text-xs shadow-lg">
+                Engage Parked Mode &amp; Watch YouTube
+              </button>
+            </div>
+          `;
+          document.getElementById('ovUnlockPark').addEventListener('click', () => setParked(true));
+        } else {
+          panel.innerHTML = `
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[10px] font-black uppercase">Parked Theater</span>
+                  <span class="text-sm font-bold text-white">${state.activeYoutubeTitle}</span>
+                </div>
+                <span class="text-xs font-bold text-emerald-400">Handbrake Engaged • 8-Speaker Audio</span>
+              </div>
+              <div class="rounded-2xl overflow-hidden border border-white/15 bg-black aspect-video max-h-[300px] mx-auto w-full relative">
+                <iframe
+                  class="w-full h-full"
+                  src="https://www.youtube-nocookie.com/embed/${state.activeYoutubeId}?rel=0&modestbranding=1&playsinline=1"
+                  title="Parked YouTube"
+                  frameborder="0"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowfullscreen>
+                </iframe>
+              </div>
+              <div class="flex flex-wrap gap-2 items-center">
+                <input id="ovYtInput" class="flex-1 min-w-[180px] bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white" placeholder="Paste any YouTube URL or 11-char ID..." />
+                <button id="ovYtPlay" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs">Play</button>
+                <a href="https://www.youtube.com/watch?v=${state.activeYoutubeId}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-bold text-xs flex items-center gap-1.5 transition">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open on YouTube
+                </a>
+                ${state.youtubePresets.map(v => `<button data-yid="${v.id}" data-yt="${v.title}" class="ov-yt-preset px-3 py-2 rounded-xl text-xs font-bold border ${state.activeYoutubeId === v.id ? 'bg-rose-500/25 border-rose-400 text-rose-200' : 'bg-black/40 border-white/10 text-slate-300'}">${v.title}</button>`).join('')}
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Note: If this web preview shows YouTube Error 153 due to missing referrer headers, click <span class="text-white font-semibold">Open on YouTube</span> above. On your Android phone APK, the native WebView loads <span class="mono text-cyan-300">m.youtube.com</span> directly without Error 153.
+              </p>
+            </div>
+          `;
+          document.getElementById('ovYtPlay').addEventListener('click', () => {
+            const id = extractYtId(document.getElementById('ovYtInput').value);
+            if (!id) { showToast('Enter a valid YouTube URL or 11-char video ID.'); return; }
+            state.activeYoutubeId = id; state.activeYoutubeTitle = 'Custom YouTube Video'; renderOverlay();
+          });
+          panel.querySelectorAll('.ov-yt-preset').forEach(b => b.addEventListener('click', () => {
+            state.activeYoutubeId = b.dataset.yid; state.activeYoutubeTitle = b.dataset.yt; renderOverlay();
+          }));
+        }
+      } else if (state.activeNav === 'xray') {
+        panel.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div class="md:col-span-5 flex flex-col items-center">
+              <div class="orbitron text-xs font-bold text-cyan-400 mb-2">TIGOR XZ+ LIVE OBD-II X-RAY</div>
+              <div class="text-5xl font-black orbitron text-emerald-400">${state.healthScore}<span class="text-base text-slate-500">/100</span></div>
+              <div class="text-xs text-slate-300 mt-1 text-center">${state.aiSummary}</div>
+            </div>
+            <div class="md:col-span-7 grid grid-cols-2 gap-3 mono">
+              <div class="bg-black/50 rounded-2xl p-3.5 border border-white/10"><div class="text-[10px] text-slate-400">COOLANT TEMP</div><div class="text-xl font-black text-white">${state.coolantC}°C</div></div>
+              <div class="bg-black/50 rounded-2xl p-3.5 border border-white/10"><div class="text-[10px] text-slate-400">ALTERNATOR / BATT</div><div class="text-xl font-black text-cyan-300">${state.batteryV.toFixed(1)} V</div></div>
+              <div class="bg-black/50 rounded-2xl p-3.5 border border-white/10"><div class="text-[10px] text-slate-400">CRANKING MIN</div><div class="text-xl font-black text-emerald-400">${state.crankMinV.toFixed(1)} V</div></div>
+              <div class="bg-black/50 rounded-2xl p-3.5 border border-white/10"><div class="text-[10px] text-slate-400">FUEL TRIMS (S/L)</div><div class="text-xl font-black text-white">+${state.stft}% / +${state.ltft}%</div></div>
+            </div>
+          </div>
+        `;
+      } else if (state.activeNav === 'trips') {
+        const allKm = state.savedTrips.reduce((s, t) => s + t.dist, state.activeTrip.distKm);
+        const allFuel = state.savedTrips.reduce((s, t) => s + t.fuel, state.activeTrip.fuelL);
+        panel.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="orbitron text-sm font-extrabold text-white">DAILY AUTO-TRACKED TRIPS &amp; MILEAGE</div>
+                <div class="text-xs text-slate-400">Ignition On → Off • Calibrated 1.2L Revotron Fuel Flow</div>
+              </div>
+              <div class="px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 mono text-xs font-extrabold text-emerald-300">
+                Total: ${allKm.toFixed(1)} km • ${allFuel.toFixed(2)} L • ${(allKm / allFuel).toFixed(1)} km/L
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="bg-cyan-500/10 rounded-2xl p-3.5 border border-cyan-400/35 space-y-1">
+                <div class="text-[10px] font-black text-cyan-300">ACTIVE TRIP (LIVE)</div>
+                <div class="orbitron text-xl font-black text-white">${mileage().toFixed(1)} km/L</div>
+                <div class="mono text-xs text-slate-300">${state.activeTrip.distKm.toFixed(1)} km • ${state.activeTrip.fuelL.toFixed(2)} L • ${Math.floor(state.activeTrip.sec / 60)} min</div>
+              </div>
+              ${state.savedTrips.slice(0, 2).map(t => `
+                <div class="bg-black/50 rounded-2xl p-3.5 border border-white/10 space-y-1">
+                  <div class="text-[10px] font-bold text-slate-400">${t.date} • ${t.label}</div>
+                  <div class="orbitron text-xl font-black text-emerald-400">${(t.dist / t.fuel).toFixed(1)} km/L</div>
+                  <div class="mono text-xs text-slate-300">${t.dist.toFixed(1)} km • ${t.fuel.toFixed(2)} L • ${t.mins} min</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (state.activeNav === 'audio') {
+        const tr = state.tracks[state.trackIdx];
+        panel.innerHTML = `
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 py-4">
+            <div>
+              <div class="text-[10px] font-black uppercase tracking-widest text-cyan-400">Harman 8-Speaker Steering-Wheel Media</div>
+              <div class="orbitron text-xl font-extrabold text-white mt-1">${tr.title}</div>
+              <div class="text-xs text-slate-400">${tr.sub}</div>
+            </div>
+            <div class="flex items-center gap-3">
+              <button id="ovPrev" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">◀</button>
+              <button id="ovPlay" class="w-16 h-16 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-xl">${state.mediaPlaying ? '❚❚' : '▶'}</button>
+              <button id="ovNext" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">▶</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('ovPrev').addEventListener('click', () => { state.trackIdx = (state.trackIdx + state.tracks.length - 1) % state.tracks.length; renderOverlay(); });
+        document.getElementById('ovNext').addEventListener('click', () => { state.trackIdx = (state.trackIdx + 1) % state.tracks.length; renderOverlay(); });
+        document.getElementById('ovPlay').addEventListener('click', () => { state.mediaPlaying = !state.mediaPlaying; renderOverlay(); });
+      }
+      lucide.createIcons();
+    }
+
+    function switchNav(nav) {
+      state.activeNav = nav;
+      document.querySelectorAll('.dock-btn').forEach(b => {
+        const on = b.dataset.nav === nav;
+        b.className = `dock-btn px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition ${
+          on ? 'font-extrabold bg-cyan-400 text-slate-950' : 'font-bold text-slate-300 hover:text-white hover:bg-white/5'
+        }`;
+      });
+      renderOverlay();
+    }
+
+    function syncHudNumbers() {
+      document.getElementById('hudMileage').textContent = mileage().toFixed(1);
+      document.getElementById('hudFuel').textContent = `${state.activeTrip.fuelL.toFixed(2)} L`;
+      document.getElementById('hudDist').textContent = `${state.activeTrip.distKm.toFixed(1)} km`;
+      document.getElementById('hudGear').textContent = `G ${gear()}`;
+      document.getElementById('hudHealth').textContent = `${state.healthScore}%`;
+      document.getElementById('topTempChip').textContent = `${state.coolantC}°C`;
+      document.getElementById('topVoltChip').textContent = `${state.batteryV.toFixed(1)}V`;
+      document.getElementById('hudAiShort').textContent = state.aiSummary;
+      document.getElementById('statusHazardBanner').textContent = `${state.severity === 'HEALTHY' ? 'ALL SYSTEMS NOMINAL' : state.severity.replace(/_/g, ' ')} • ${state.upcomingHazard}`;
+      applyTheme();
+      renderDials();
+    }
+
+    function setParked(parked) {
+      state.isParked = parked;
+      if (parked) {
+        state.speedKmh = 0; state.rpm = 840;
+        document.getElementById('speedSlider').value = 0;
+        document.getElementById('speedSliderVal').textContent = '0 km/h';
+      } else if (state.speedKmh === 0) {
+        state.speedKmh = 58; state.rpm = 2740;
+        document.getElementById('speedSlider').value = 58;
+        document.getElementById('speedSliderVal').textContent = '58 km/h';
+      }
+      const b = document.getElementById('btnParkToggle');
+      b.textContent = state.isParked ? 'Parked (YT Unlocked)' : 'Driving';
+      syncHudNumbers();
+      if (state.activeNav === 'youtube') renderOverlay();
+    }
+
+    // Bindings
+    document.querySelectorAll('.dock-btn').forEach(b => b.addEventListener('click', () => switchNav(b.dataset.nav)));
+    document.getElementById('replayIntroBtn').addEventListener('click', () => startCinematicIntro(true));
+    document.getElementById('toggleSimDrawerBtn').addEventListener('click', () => {
+      document.getElementById('simDrawer').classList.toggle('hidden');
+    });
+    document.getElementById('hudAiScanBtn').addEventListener('click', () => {
+      showToast(`AI Scan: ${state.aiSummary}`);
+    });
+    document.querySelectorAll('.theme-chip').forEach(b => b.addEventListener('click', () => {
+      state.theme = b.dataset.theme;
+      syncHudNumbers();
+    }));
+
+    document.getElementById('speedSlider').addEventListener('input', e => {
+      const v = Number(e.target.value);
+      state.speedKmh = v;
+      state.isParked = v === 0;
+      state.rpm = v === 0 ? 840 : Math.round(1050 + v * 36);
+      document.getElementById('speedSliderVal').textContent = `${v} km/h`;
+      document.getElementById('btnParkToggle').textContent = state.isParked ? 'Parked (YT Unlocked)' : 'Driving';
+      syncHudNumbers();
+    });
+
+    document.getElementById('btnParkToggle').addEventListener('click', () => setParked(!state.isParked));
+    document.getElementById('btnPothole').addEventListener('click', () => {
+      state.activeTrip.impacts += 1;
+      state.upcomingDistM = 140;
+      state.upcomingHazard = 'POTHOLE 140M AHEAD (1.6G)';
+      showToast('Voice Alert: Deep pothole detected 140m ahead.');
+      syncHudNumbers();
+    });
+    document.getElementById('btnAltDip').addEventListener('click', () => {
+      state.severity = 'SERVICE_SOON'; state.healthScore = 71; state.batteryV = 11.9;
+      state.aiSummary = 'Alternator dipping to 11.9V under AC load.';
+      showToast('Alternator dip detected (11.9V).');
+      syncHudNumbers();
+    });
+    document.getElementById('btnOverheat').addEventListener('click', () => {
+      state.severity = 'PULL_OVER_NOW'; state.healthScore = 34; state.coolantC = 106;
+      state.aiSummary = 'CRITICAL: Coolant 106°C — Pull over safely now.';
+      showToast('CRITICAL: Coolant 106°C!');
+      syncHudNumbers();
+    });
+    document.getElementById('btnResetNorm').addEventListener('click', () => {
+      state.severity = 'HEALTHY'; state.healthScore = 97; state.coolantC = 86; state.batteryV = 13.8;
+      state.upcomingDistM = -1; state.upcomingHazard = 'ROAD CLEAR AHEAD';
+      state.aiSummary = 'Revotron 1.2L running clean. Battery 13.8V, coolant 86°C.';
+      syncHudNumbers();
+    });
+    document.getElementById('btnSaveTrip').addEventListener('click', () => {
+      state.savedTrips.unshift({
+        id: 103 + state.savedTrips.length, date: 'Today', label: 'Just Saved (Ignition Off)',
+        dist: state.activeTrip.distKm, fuel: Math.max(0.05, state.activeTrip.fuelL),
+        mins: Math.max(1, Math.round(state.activeTrip.sec / 60)), maxSpd: Math.max(state.activeTrip.maxSpd, Math.round(state.speedKmh)),
+        impacts: state.activeTrip.impacts
+      });
+      state.activeTrip = { distKm: 0, fuelL: 0, sec: 0, maxSpd: 0, impacts: 0 };
+      setParked(true);
+      switchNav('trips');
+      showToast('Trip saved to Daily Mileage Log!');
+    });
+
+    function animate() {
+      if (!state.isParked && state.speedKmh > 0) state.radarSweep = (state.radarSweep + 0.012) % 1;
+      updateHighway3D();
+      drawDriftFX();
+      requestAnimationFrame(animate);
+    }
+
+    setInterval(() => {
+      document.getElementById('topClock').textContent = new Date().toTimeString().slice(0, 5);
+      if (!state.isParked && state.speedKmh > 0 && state.introPhase === 'live') {
+        const dtHr = 1 / 3600;
+        state.activeTrip.distKm += state.speedKmh * dtHr;
+        state.activeTrip.fuelL += (0.85 + state.speedKmh * 0.04) * dtHr;
+        state.activeTrip.sec += 1;
+        if (state.upcomingDistM > 0) {
+          state.upcomingDistM = Math.max(0, state.upcomingDistM - Math.round(state.speedKmh / 3.6));
+          state.upcomingHazard = state.upcomingDistM > 0 ? `POTHOLE ${state.upcomingDistM}M AHEAD` : 'ROAD CLEAR AHEAD';
+          if (state.upcomingDistM === 0) state.upcomingDistM = -1;
+        }
+        syncHudNumbers();
+      }
+    }, 1000);
+
+    lucide.createIcons();
+    applyTheme();
+    initHighway3D();
+    startCinematicIntro(false);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
