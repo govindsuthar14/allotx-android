@@ -2,7 +2,7 @@ name: Build Tigor Co-Pilot APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, tigor-copilot ]
   workflow_dispatch:
 
 jobs:
